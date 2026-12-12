@@ -235,8 +235,7 @@ int readInt(const char *prompt) {
         readLine(prompt, buffer, sizeof(buffer));
         value = strtol(buffer, &end, 10);
         while (isspace((unsigned char)*end)) end++;
-        if (buffer[0] != '\0' && *end == '\0' &&
-            value >= -2147483647L - 1 && value <= 2147483647L)
+        if (buffer[0] != '\0' && *end == '\0' && value >= -2147483647L - 1 && value <= 2147483647L)
             return (int)value;
         printf("Invalid input. Please enter an integer.\n");
     }
@@ -347,8 +346,7 @@ void addMenuItem(MenuItem **head, int *nextId) {
 
             printf("\nWARNING! An item with this name already exists.\n");
             printf("Existing Item: %s\n", current->name);
-            printf("ID: %d | Price: %.2f | Stock: %d\n",
-                   current->id, current->price, current->stock);
+            printf("ID: %d | Price: %.2f | Stock: %d\n", current->id, current->price, current->stock);
 
             printf("\nAre both items the same?\n");
             printf("1. Yes, merge them (add quantities)\n");
@@ -551,13 +549,13 @@ void updateStock(MenuItem *head) {
            item->name, item->price, item->stock);
 
     printf("\n1. Add quantity\n");
-    printf("2. Subtract quantity\n");
+    printf("2. Subtract quantity\n");  
     printf("3. Update quantity\n");
     printf("4. Update food price\n");
 
     int choice = readInt("Choose an option: ");
 
-    int quantity;
+    int quantity; 
 
     switch (choice) {
         case 1:
@@ -772,7 +770,9 @@ void deductOrderStock(Order *order, MenuItem *menu) {
 
 int saveOrderToFile(Order order);
 
-void placeOrder(OrderQueue *queue, OrderStack *stack, MenuItem *menu, int *nextOrderId) {
+
+void placeOrder(OrderQueue *queue, OrderStack *stack,
+                MenuItem *menu, int *nextOrderId) {
     int itemId, quantity;
     Order order = {0};
 
@@ -783,6 +783,7 @@ void placeOrder(OrderQueue *queue, OrderStack *stack, MenuItem *menu, int *nextO
 
     printf("\nOrder type:\n1. Dine-in\n2. Parcel\n");
     int typeChoice = readInt("Choose order type: ");
+
     if (typeChoice == 1)
         snprintf(order.orderType, sizeof(order.orderType), "Dine-in");
     else if (typeChoice == 2)
@@ -797,8 +798,11 @@ void placeOrder(OrderQueue *queue, OrderStack *stack, MenuItem *menu, int *nextO
 
     while (1) {
         displayMenu(menu);
+
         itemId = readInt("Enter food item ID (0 to finish, -1 to cancel): ");
+
         if (itemId == 0) break;
+
         if (itemId == -1) {
             freeOrderItems(order.items);
             printf("Order cancelled. No stock was deducted.\n");
@@ -806,6 +810,7 @@ void placeOrder(OrderQueue *queue, OrderStack *stack, MenuItem *menu, int *nextO
         }
 
         MenuItem *item = findMenuItem(menu, itemId);
+
         if (item == NULL) {
             printf("Invalid food item ID.\n");
             continue;
@@ -813,12 +818,12 @@ void placeOrder(OrderQueue *queue, OrderStack *stack, MenuItem *menu, int *nextO
 
         printf("Available quantity of %s: %d\n", item->name, item->stock);
         quantity = readInt("Enter quantity: ");
+
         if (quantity <= 0) {
             printf("Quantity must be greater than zero.\n");
             continue;
         }
 
-        /* Include earlier selections of this same food in the stock check. */
         OrderItem *existing = findOrderItem(order.items, item->id);
         int alreadyRequested = existing == NULL ? 0 : existing->quantity;
         int remaining = item->stock - alreadyRequested;
@@ -827,9 +832,11 @@ void placeOrder(OrderQueue *queue, OrderStack *stack, MenuItem *menu, int *nextO
             printf("\nWARNING: Requested quantity exceeds available stock!\n");
             printf("%s: Requested %d, Available %d\n",
                    item->name, alreadyRequested + quantity, item->stock);
+
             printf("\n1. Add only the available quantity (%d) and continue\n",
                    remaining > 0 ? remaining : 0);
             printf("2. Back\n");
+
             int stockChoice = readInt("Choose an option: ");
 
             if (stockChoice == 1) {
@@ -838,17 +845,18 @@ void placeOrder(OrderQueue *queue, OrderStack *stack, MenuItem *menu, int *nextO
                         freeOrderItems(order.items);
                         return;
                     }
+
                     printf("Added %d x %s. You can continue adding food.\n",
                            remaining, item->name);
                 } else {
-                    printf("No additional %s can be added. You can continue adding other food.\n",
-                           item->name);
+                    printf("No additional %s can be added.\n", item->name);
                 }
             } else if (stockChoice == 2) {
                 printf("Returning to food selection. No quantity was added.\n");
             } else {
                 printf("Invalid choice. Returning to food selection.\n");
             }
+
             continue;
         }
 
@@ -856,6 +864,7 @@ void placeOrder(OrderQueue *queue, OrderStack *stack, MenuItem *menu, int *nextO
             freeOrderItems(order.items);
             return;
         }
+
         printf("%d x %s added. Continue adding food or press 0 to finish.\n",
                quantity, item->name);
     }
@@ -865,61 +874,79 @@ void placeOrder(OrderQueue *queue, OrderStack *stack, MenuItem *menu, int *nextO
         return;
     }
 
-    /* Decide what happens to the completed order entry. */
     printf("\nWhat should happen to this order?\n");
-    printf("1. Release the order now (send it to the ready-to-serve queue)\n");
+    printf("1. Release the order now\n");
     printf("2. Add the order to the waiting queue\n");
+
     int releaseChoice = readInt("Choose an option: ");
 
-    order.orderId = *nextOrderId;
-    getCurrentDateTime(order.date, sizeof(order.date),
-                       order.time, sizeof(order.time));
-
-    if (releaseChoice == 1) {
-        /* Option 1: release immediately by moving straight to completed orders (menu option 9). */
-        if (stack->top == MAX_ORDERS - 1) {
-            printf("Completed-orders list is full. Cannot release this order.\n");
-            freeOrderItems(order.items);
-            return;
-        }
-        if (!orderHasEnoughStock(&order, menu)) {
-            printf("Not enough stock to release this order. Order was not placed.\n");
-            freeOrderItems(order.items);
-            return;
-        }
-        order.waiting = 0;
-        deductOrderStock(&order, menu);
-        if (!saveOrderToFile(order)) {
-            restoreOrderStock(&order, menu);
-            freeOrderItems(order.items);
-            return;
-        }
-        stack->data[++stack->top] = order;
-        printf("\nOrder #%d released immediately and added to completed orders.\n", order.orderId);
-        printf("You can view it using option 9.\n");
-    } else if (releaseChoice == 2) {
-        /* Option 2: keep it pending; it will be released later through option 8. */
-        if (isQueueFull(queue)) {
-            printf("Waiting queue is full. Cannot add this order.\n");
-            freeOrderItems(order.items);
-            return;
-        }
-        order.waiting = 1;
-        if (!enqueue(queue, order)) {
-            printf("Could not add the order to the waiting queue.\n");
-            freeOrderItems(order.items);
-            return;
-        }
-        printf("\nOrder #%d added to the waiting queue.\n", order.orderId);
-        printf("Stock has not been deducted. Use option 8 when it is ready to release.\n");
-    } else {
+    if (releaseChoice != 1 && releaseChoice != 2) {
         printf("Invalid choice. Order cancelled; no stock was deducted.\n");
         freeOrderItems(order.items);
         return;
     }
 
+    order.orderId = *nextOrderId;
+
+    getCurrentDateTime(order.date, sizeof(order.date),
+                       order.time, sizeof(order.time));
+
+    /* Check stock before accepting the order. */
+    if (!orderHasEnoughStock(&order, menu)) {
+        printf("Not enough stock. Order was not placed.\n");
+        freeOrderItems(order.items);
+        return;
+    }
+
+    if (releaseChoice == 1) {
+
+        if (stack->top == MAX_ORDERS - 1) {
+            printf("Completed-orders list is full. Cannot release this order.\n");
+            freeOrderItems(order.items);
+            return;
+        }
+
+        order.waiting = 0;
+
+        deductOrderStock(&order, menu);
+
+        if (!saveOrderToFile(order)) {
+            restoreOrderStock(&order, menu);
+            freeOrderItems(order.items);
+            return;
+        }
+
+        stack->data[++stack->top] = order;
+
+        printf("\nOrder #%d released immediately and added to completed orders.\n",
+               order.orderId);
+
+    } else {
+
+        if (isQueueFull(queue)) {
+            printf("Waiting queue is full. Cannot add this order.\n");
+            freeOrderItems(order.items);
+            return;
+        }
+
+        order.waiting = 1;
+
+        if (!enqueue(queue, order)) {
+            printf("Could not add the order to the waiting queue.\n");
+            freeOrderItems(order.items);
+            return;
+        }
+
+        /* Deduct stock immediately when the order enters the queue. */
+        deductOrderStock(&order, menu);
+
+        printf("\nOrder #%d added to the waiting queue.\n", order.orderId);
+        printf("Stock has been deducted successfully.\n");
+    }
+
     (*nextOrderId)++;
     saveNextDailyToken(*nextOrderId);
+
     printReceipt(order);
 }
 
@@ -996,6 +1023,7 @@ void displayPreviousOrders(void) {
 void initializeStack(OrderStack *stack) { stack->top = -1; }
 int isStackEmpty(OrderStack *stack) { return stack->top == -1; }
 
+
 void releaseLastPendingOrder(OrderQueue *queue, OrderStack *stack,
                              MenuItem *menu) {
     if (isQueueEmpty(queue)) {
@@ -1008,35 +1036,32 @@ void releaseLastPendingOrder(OrderQueue *queue, OrderStack *stack,
         return;
     }
 
-    /* The newest pending order is stored at rear. */
+    /* Get the newest pending order. */
     Order order = queue->data[queue->rear];
 
-    if (!orderHasEnoughStock(&order, menu)) {
-        printf("Token #%d cannot be released: there is not enough stock.\n",
-               order.orderId);
-        printf("It will remain in the waiting queue.\n");
-        return;
-    }
-
     order.waiting = 0;
+
     if (!saveOrderToFile(order)) {
-        printf("Order remains in the waiting queue.\n");
+        printf("Could not save order. It remains in the waiting queue.\n");
         return;
     }
 
-    deductOrderStock(&order, menu);
-
-    /* Remove the newest order from the circular queue, not the oldest. */
+    /* Remove the newest order from the circular queue. */
     queue->rear = (queue->rear - 1 + MAX_ORDERS) % MAX_ORDERS;
     queue->count--;
+
     if (queue->count == 0)
         queue->rear = (queue->front - 1 + MAX_ORDERS) % MAX_ORDERS;
 
+    /* Move the order to the completed-orders stack. */
     stack->data[++stack->top] = order;
+
     printf("\nToken #%d released from the waiting queue.\n", order.orderId);
     printf("It is now in completed orders (option 9).\n");
+
     printReceipt(order);
 }
+
 
 void managePendingOrders(OrderQueue *queue, OrderStack *stack, MenuItem *menu) {
     displayPendingOrders(queue);
