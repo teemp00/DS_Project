@@ -1039,8 +1039,7 @@ void initializeStack(OrderStack *stack) { stack->top = -1; }
 int isStackEmpty(OrderStack *stack) { return stack->top == -1; }
 
 
-void releaseLastPendingOrder(OrderQueue *queue, OrderStack *stack,
-                             MenuItem *menu) {
+void releaseLastPendingOrder(OrderQueue *queue, OrderStack *stack, MenuItem *menu) {
     if (isQueueEmpty(queue)) {
         printf("There are no pending orders to release.\n");
         return;
@@ -1051,8 +1050,8 @@ void releaseLastPendingOrder(OrderQueue *queue, OrderStack *stack,
         return;
     }
 
-    /* Get the newest pending order. */
-    Order order = queue->data[queue->rear];
+    /* Get the oldest pending order. */
+    Order order = queue->data[queue->front];
 
     order.waiting = 0;
 
@@ -1061,8 +1060,8 @@ void releaseLastPendingOrder(OrderQueue *queue, OrderStack *stack,
         return;
     }
 
-    /* Remove the newest order from the circular queue. */
-    queue->rear = (queue->rear - 1 + MAX_ORDERS) % MAX_ORDERS;
+    /* Remove the oldest order from the circular queue. */
+    queue->front = (queue->front + 1) % MAX_ORDERS;
     queue->count--;
 
     if (queue->count == 0)
