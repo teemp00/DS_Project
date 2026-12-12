@@ -771,6 +771,7 @@ void deductOrderStock(Order *order, MenuItem *menu) {
 int saveOrderToFile(Order order);
 
 
+
 void placeOrder(OrderQueue *queue, OrderStack *stack,
                 MenuItem *menu, int *nextOrderId) {
     int itemId, quantity;
@@ -797,7 +798,26 @@ void placeOrder(OrderQueue *queue, OrderStack *stack,
     printf("Enter 0 as the item ID when you have finished adding food.\n");
 
     while (1) {
-        displayMenu(menu);
+        /* Display stock after subtracting items already added to this order. */
+        printf("\n-------------------------- FOOD MENU --------------------------\n");
+        printf("%-6s %-24s %12s %12s\n", "ID", "Food", "Price", "Remaining");
+        printf("----------------------------------------------------------------\n");
+
+        for (MenuItem *m = menu; m != NULL; m = m->next) {
+            int remaining = m->stock;
+            OrderItem *p = order.items;
+
+            while (p != NULL) {
+                if (p->itemId == m->id)
+                    remaining -= p->quantity;
+                p = p->next;
+            }
+
+            printf("%-6d %-24s %12.2f %12d\n",
+                   m->id, m->name, m->price, remaining);
+        }
+
+        printf("----------------------------------------------------------------\n");
 
         itemId = readInt("Enter food item ID (0 to finish, -1 to cancel): ");
 
@@ -816,7 +836,11 @@ void placeOrder(OrderQueue *queue, OrderStack *stack,
             continue;
         }
 
-        printf("Available quantity of %s: %d\n", item->name, item->stock);
+        OrderItem *existing = findOrderItem(order.items, item->id);
+        int alreadyRequested = existing == NULL ? 0 : existing->quantity;
+        int remaining = item->stock - alreadyRequested;
+
+        printf("Available quantity of %s: %d\n", item->name, remaining);
         quantity = readInt("Enter quantity: ");
 
         if (quantity <= 0) {
@@ -824,14 +848,10 @@ void placeOrder(OrderQueue *queue, OrderStack *stack,
             continue;
         }
 
-        OrderItem *existing = findOrderItem(order.items, item->id);
-        int alreadyRequested = existing == NULL ? 0 : existing->quantity;
-        int remaining = item->stock - alreadyRequested;
-
         if (quantity > remaining) {
             printf("\nWARNING: Requested quantity exceeds available stock!\n");
             printf("%s: Requested %d, Available %d\n",
-                   item->name, alreadyRequested + quantity, item->stock);
+                   item->name, alreadyRequested + quantity, remaining);
 
             printf("\n1. Add only the available quantity (%d) and continue\n",
                    remaining > 0 ? remaining : 0);
@@ -891,7 +911,6 @@ void placeOrder(OrderQueue *queue, OrderStack *stack,
     getCurrentDateTime(order.date, sizeof(order.date),
                        order.time, sizeof(order.time));
 
-    /* Check stock before accepting the order. */
     if (!orderHasEnoughStock(&order, menu)) {
         printf("Not enough stock. Order was not placed.\n");
         freeOrderItems(order.items);
@@ -899,7 +918,6 @@ void placeOrder(OrderQueue *queue, OrderStack *stack,
     }
 
     if (releaseChoice == 1) {
-
         if (stack->top == MAX_ORDERS - 1) {
             printf("Completed-orders list is full. Cannot release this order.\n");
             freeOrderItems(order.items);
@@ -907,7 +925,6 @@ void placeOrder(OrderQueue *queue, OrderStack *stack,
         }
 
         order.waiting = 0;
-
         deductOrderStock(&order, menu);
 
         if (!saveOrderToFile(order)) {
@@ -922,7 +939,6 @@ void placeOrder(OrderQueue *queue, OrderStack *stack,
                order.orderId);
 
     } else {
-
         if (isQueueFull(queue)) {
             printf("Waiting queue is full. Cannot add this order.\n");
             freeOrderItems(order.items);
@@ -937,7 +953,6 @@ void placeOrder(OrderQueue *queue, OrderStack *stack,
             return;
         }
 
-        /* Deduct stock immediately when the order enters the queue. */
         deductOrderStock(&order, menu);
 
         printf("\nOrder #%d added to the waiting queue.\n", order.orderId);
